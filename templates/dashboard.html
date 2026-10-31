@@ -1,0 +1,426 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AVLT GPS Tracker</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="{{ config.LEAFLET_CSS_URL }}">
+
+    <!-- Dashboard CSS -->
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- Sidebar Component -->
+    {% include 'components/sidebar.html' %}
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Navbar Component -->
+        {% include 'components/navbar.html' %}
+
+
+        <!-- ==================================================
+             SUMMARY CARDS - CLICK TO VIEW GPS REPORTS
+        =================================================== -->
+
+        <section class="summary-grid">
+
+            <!-- TOTAL GPS REPORT -->
+            <div class="summary-card total-card report-card"
+                 data-report="total"
+                 role="button"
+                 tabindex="0"
+                 title="Click to view Total GPS report">
+
+                <p>📍 Total GPS</p>
+                <h2 id="totalVehicles">0</h2>
+                <small>Vehicles with GPS</small>
+
+            </div>
+
+
+            <!-- CONTINUOUS DATA REPORT -->
+            <div class="summary-card online-card report-card"
+                 data-report="continuous"
+                 role="button"
+                 tabindex="0"
+                 title="Click to view Continuous Data report">
+
+                <p>♟ Continuous Data</p>
+                <h2 id="lessThan3">0</h2>
+                <small>Vehicles online</small>
+
+            </div>
+
+
+            <!-- INTERMITTENT DATA REPORT -->
+            <div class="summary-card offline-card report-card"
+                 data-report="intermittent"
+                 role="button"
+                 tabindex="0"
+                 title="Click to view Intermittent Data report">
+
+                <p>♧ Intermittent Data</p>
+                <h2 id="greaterThan3">0</h2>
+                <small>Vehicles with intermittent GPS</small>
+
+            </div>
+
+        </section>
+
+
+        <!-- ==================================================
+             MAP AND RIGHT PANELS
+        =================================================== -->
+
+        <section class="dashboard-grid">
+
+            <!-- MAIN LIVE MAP -->
+            <div class="content-card live-map-card">
+
+                <div class="section-header">
+
+                    <h2>🚙 Live Vehicle Tracking</h2>
+
+                    <span class="live-label">● Live</span>
+
+                </div>
+
+                <div id="liveMap" class="map-container"></div>
+
+                <div id="mapMessage" class="map-message">
+                    Loading live vehicle locations...
+                </div>
+
+            </div>
+
+
+            <!-- RIGHT SIDE PANELS -->
+            <div class="right-panel">
+
+
+                <!-- GPS STATUS OVERVIEW -->
+                <div class="content-card overview-card"
+                     id="gpsOverview">
+
+                    <div class="panel-heading">
+                        <h2>GPS Status Overview</h2>
+                    </div>
+
+                    <div class="overview-content">
+
+                        <div class="donut-chart">
+
+                            <div class="donut-center">
+
+                                <strong id="chartTotal">0</strong>
+
+                                <span>Total</span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="chart-legend">
+
+                            <p>
+                                <i class="legend-dot green"></i>
+                                Continuous:
+                                <strong id="chartContinuous">0</strong>
+                            </p>
+
+                            <p>
+                                <i class="legend-dot orange"></i>
+                                Intermittent:
+                                <strong id="chartIntermittent">0</strong>
+                            </p>
+
+                            <p>
+                                <i class="legend-dot grey"></i>
+                                No Data: 0
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- QUICK ACTIONS -->
+                <div class="content-card quick-card">
+
+                    <div class="panel-heading">
+                        <h2>Quick Actions</h2>
+                    </div>
+
+                    <div class="quick-actions">
+
+                        <button id="quickRefresh" type="button">
+                            ↻ Refresh Data
+                        </button>
+
+                        <button id="viewMapButton" type="button">
+                            🚙 View on Map
+                        </button>
+
+                        <button id="statisticsButton" type="button">
+                            📊 GPS Statistics
+                        </button>
+
+                        <button id="settingsButton" type="button">
+                            ⚙ Settings
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- LAST REFRESHED -->
+                <div class="content-card refreshed-card">
+
+                    <h3>◉ Last Refreshed</h3>
+
+                    <p id="lastRefreshed">
+                        Waiting for data...
+                    </p>
+
+                    <small>
+                        ● Auto refresh every 30 seconds
+                    </small>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ==================================================
+             VEHICLE INFORMATION
+        =================================================== -->
+
+        <section class="content-card vehicle-section"
+                 id="vehicleDetails">
+
+            <div class="section-header vehicle-heading">
+
+                <h2>🚘 Vehicle Information</h2>
+
+            </div>
+
+
+            <div class="vehicle-layout">
+
+
+                <!-- LEFT: SEARCH AND VEHICLE DETAILS -->
+                <div class="vehicle-left">
+
+                    <h3>Search Vehicle</h3>
+
+                    <div class="search-container">
+
+                        <input
+                            type="text"
+                            id="vehicleSearch"
+                            placeholder="Enter vehicle number">
+
+                        <button id="searchButton" type="button">
+                            Search
+                        </button>
+
+                        <button id="resetButton" type="button">
+                            Reset
+                        </button>
+
+                    </div>
+
+
+                    <div id="searchMessage" class="search-message">
+                        Search a vehicle to view its GPS information.
+                    </div>
+
+
+                    <div id="vehicleDetailsContent"
+                         class="vehicle-details hidden">
+
+                        <p>
+                            <strong>Vehicle Number:</strong>
+                            <span id="vehicleNumber">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Last Updated:</strong>
+                            <span id="lastUpdated">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Vehicle Type:</strong>
+                            <span id="vehicleType">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Time In Minutes:</strong>
+                            <span id="timeMinutes">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Latitude:</strong>
+                            <span id="latitude">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Longitude:</strong>
+                            <span id="longitude">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Current Address:</strong>
+                            <span id="vehicleAddress">-</span>
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <!-- RIGHT: INDIVIDUAL VEHICLE MAP -->
+                <div class="vehicle-right">
+
+                    <div id="vehicleMap"
+                         class="map-container vehicle-map">
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+
+<!-- ==========================================================
+     GPS REPORT POPUP
+     Created dynamically by dashboard.js
+=========================================================== -->
+
+
+<!-- ==========================================================
+     JAVASCRIPT LIBRARIES
+=========================================================== -->
+
+<!-- Leaflet JS -->
+<script src="{{ config.LEAFLET_JS_URL }}"></script>
+
+<!-- Excel Export Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- PDF Export Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- PDF AutoTable Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<!-- Dashboard JS -->
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+
+
+<!-- ==========================================================
+     QUICK ACTIONS
+=========================================================== -->
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    // QUICK REFRESH
+    const quickRefresh =
+        document.getElementById("quickRefresh");
+
+    if (quickRefresh) {
+
+        quickRefresh.addEventListener("click", function () {
+
+            const refreshButton =
+                document.getElementById("refreshButton");
+
+            if (refreshButton) {
+                refreshButton.click();
+            }
+
+        });
+
+    }
+
+
+    // VIEW MAP
+    const viewMapButton =
+        document.getElementById("viewMapButton");
+
+    if (viewMapButton) {
+
+        viewMapButton.addEventListener("click", function () {
+
+            document.getElementById("liveMap").scrollIntoView({
+                behavior: "smooth"
+            });
+
+        });
+
+    }
+
+
+    // GPS STATISTICS
+    const statisticsButton =
+        document.getElementById("statisticsButton");
+
+    if (statisticsButton) {
+
+        statisticsButton.addEventListener("click", function () {
+
+            document.getElementById("gpsOverview").scrollIntoView({
+                behavior: "smooth"
+            });
+
+        });
+
+    }
+
+
+    // SETTINGS
+    const settingsButton =
+        document.getElementById("settingsButton");
+
+    if (settingsButton) {
+
+        settingsButton.addEventListener("click", function () {
+
+            alert("Settings are not configured yet.");
+
+        });
+
+    }
+
+});
+
+</script>
+
+
+</body>
+</html>

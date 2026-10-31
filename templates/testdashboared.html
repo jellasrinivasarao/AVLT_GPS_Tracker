@@ -1,0 +1,318 @@
+<!-- 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AVLT GPS Tracker</title>
+
+    <link rel="stylesheet" href="{{ config.LEAFLET_CSS_URL }}">
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <h2>AVLT <span>GPS TRACKER</span></h2>
+        </div>
+
+        <nav class="sidebar-menu">
+
+            <a href="/" class="menu-item active">🏠 Dashboard</a>
+            <a href="#liveMap" class="menu-item">📍 Live Tracking</a>
+            <a href="#vehicleDetails" class="menu-item">🚘 Vehicle Details</a>
+            <a href="#gpsOverview" class="menu-item">📊 GPS Statistics</a>
+            <a href="#" class="menu-item">⚙ Settings</a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span class="live-indicator"></span>
+            <p>Smarter Tracking</p>
+            <p>Safer Tomorrow</p>
+        </div>
+
+    </aside>
+
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Header -->
+        <header class="top-header">
+
+            <h1>Real-Time Vehicle Tracking &amp; Monitoring</h1>
+
+            <div class="header-actions">
+
+                <span class="live-status">
+                    <span class="live-indicator"></span>
+                    Live Data
+                </span>
+
+                <button id="refreshButton" class="refresh-button">
+                    ↻ Refresh
+                </button>
+
+            </div>
+
+        </header>
+
+
+        <!-- Summary Cards -->
+        <section class="summary-grid">
+
+            <div class="summary-card total-card">
+                <p>📍 Total GPS</p>
+                <h2 id="totalVehicles">0</h2>
+                <small>Vehicles with GPS</small>
+            </div>
+
+            <div class="summary-card online-card">
+                <p>♟ Continuous Data</p>
+                <h2 id="lessThan3">0</h2>
+                <small>Vehicles online</small>
+            </div>
+
+            <div class="summary-card offline-card">
+                <p>♧ Intermittent Data</p>
+                <h2 id="greaterThan3">0</h2>
+                <small>Vehicles with intermittent GPS</small>
+            </div>
+
+        </section>
+
+
+        <!-- Map and Right Panels -->
+        <section class="dashboard-grid">
+
+            <!-- Main Map -->
+            <div class="content-card live-map-card">
+
+                <div class="section-header">
+                    <h2>🚙 Live Vehicle Tracking</h2>
+                    <span class="live-label">● Live</span>
+                </div>
+
+                <div id="liveMap" class="map-container"></div>
+
+                <div id="mapMessage" class="map-message">
+                    Loading live vehicle locations...
+                </div>
+
+            </div>
+
+
+            <!-- Right Side -->
+            <div class="right-panel">
+
+                <!-- GPS Status Overview -->
+                <div class="content-card overview-card" id="gpsOverview">
+
+                    <div class="panel-heading">
+                        <h2>GPS Status Overview</h2>
+                    </div>
+
+                    <div class="overview-content">
+
+                        <div class="donut-chart">
+                            <div class="donut-center">
+                                <strong id="chartTotal">0</strong>
+                                <span>Total</span>
+                            </div>
+                        </div>
+
+                        <div class="chart-legend">
+
+                            <p>
+                                <i class="legend-dot green"></i>
+                                Continuous:
+                                <strong id="chartContinuous">0</strong>
+                            </p>
+
+                            <p>
+                                <i class="legend-dot orange"></i>
+                                Intermittent:
+                                <strong id="chartIntermittent">0</strong>
+                            </p>
+
+                            <p>
+                                <i class="legend-dot grey"></i>
+                                No Data: 0
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Quick Actions -->
+                <div class="content-card quick-card">
+
+                    <div class="panel-heading">
+                        <h2>Quick Actions</h2>
+                    </div>
+
+                    <div class="quick-actions">
+
+                        <button id="quickRefresh">↻ Refresh Data</button>
+
+                        <button id="viewMapButton">🚙 View on Map</button>
+
+                        <button id="statisticsButton">📊 GPS Statistics</button>
+
+                        <button id="settingsButton">⚙ Settings</button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Last Refreshed -->
+                <div class="content-card refreshed-card">
+
+                    <h3>◉ Last Refreshed</h3>
+
+                    <p id="lastRefreshed">Waiting for data...</p>
+
+                    <small>● Auto refresh every 30 seconds</small>
+
+                </div>
+
+            </div>
+
+        </section>
+
+                    
+        <!-- Vehicle Information -->
+        <section class="content-card vehicle-section" id="vehicleDetails">
+
+            <div class="section-header vehicle-heading">
+                <h2>🚘 Vehicle Information</h2>
+            </div>
+
+            <div class="vehicle-layout">
+
+                <!-- Left: Search and Plain Text Details -->
+                <div class="vehicle-left">
+
+                    <h3>Search Vehicle</h3>
+
+                    <div class="search-container">
+
+                        <input
+                            type="text"
+                            id="vehicleSearch"
+                            placeholder="Enter vehicle number">
+
+                        <button id="searchButton" type="button">
+                            Search
+                        </button>
+
+                        <button id="resetButton" type="button">
+                            Reset
+                        </button>
+
+                    </div>
+
+                    <div id="searchMessage" class="search-message">
+                        Search a vehicle to view its GPS information.
+                    </div>
+
+                    <!-- Plain text vehicle information -->
+                    <div id="vehicleDetailsContent"
+                        class="vehicle-details hidden">
+
+                        <p><strong>Vehicle Number:</strong>
+                            <span id="vehicleNumber">-</span>
+                        </p>
+
+                        <p><strong>Last Updated:</strong>
+                            <span id="lastUpdated">-</span>
+                        </p>
+
+                        <p><strong>Vehicle Type:</strong>
+                            <span id="vehicleType">-</span>
+                        </p>
+
+                        <p><strong>Time In Minutes:</strong>
+                            <span id="timeMinutes">-</span>
+                        </p>
+
+                        <p><strong>Latitude:</strong>
+                            <span id="latitude">-</span>
+                        </p>
+
+                        <p><strong>Longitude:</strong>
+                            <span id="longitude">-</span>
+                        </p>
+
+                        <p><strong>Current Address:</strong>
+                            <span id="vehicleAddress">-</span>
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <!-- Right: Individual Vehicle Map -->
+                <div class="vehicle-right">
+
+                    <div id="vehicleMap"
+                        class="map-container vehicle-map"></div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+    </main>
+
+</div>
+
+
+<script src="{{ config.LEAFLET_JS_URL }}"></script>
+
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const quickRefresh = document.getElementById("quickRefresh");
+
+    quickRefresh.addEventListener("click", function () {
+        document.getElementById("refreshButton").click();
+    });
+
+    document.getElementById("viewMapButton").addEventListener("click", function () {
+        document.getElementById("liveMap").scrollIntoView({
+            behavior: "smooth"
+        });
+    });
+
+    document.getElementById("statisticsButton").addEventListener("click", function () {
+        document.getElementById("gpsOverview").scrollIntoView({
+            behavior: "smooth"
+        });
+    });
+
+    document.getElementById("settingsButton").addEventListener("click", function () {
+        alert("Settings are not configured yet.");
+    });
+
+});
+</script>
+
+</body>
+</html> -->
