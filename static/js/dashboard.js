@@ -64,6 +64,15 @@ let refreshTimer = null;
 
 let liveVehicleData = [];
 
+// DISTANCE AND ROUTE VARIABLES
+
+let routeMap = null;
+let routeLayers = null;
+
+let routeStartLocation = null;
+let selectedDestination = null;
+
+let destinationSearchResults = [];
 
 /* =========================================================
    3. COMMON HELPER FUNCTIONS
@@ -1210,6 +1219,868 @@ async function loadVehicleAddress(
 }
 
 
+
+/* =========================================================
+   17A. DISTANCE & ROUTE CALCULATION
+========================================================= */
+
+// INITIALIZE ROUTE MAP
+
+function initializeRouteMap() {
+
+    if (routeMap) return;
+
+    const mapElement = getElement("distanceRouteMap");
+
+    if (!mapElement || typeof L === "undefined") return;
+
+    routeMap = L.map("distanceRouteMap").setView(
+        CONFIG.mapCenter,
+        CONFIG.mapZoom
+    );
+
+    L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }
+    ).addTo(routeMap);
+
+    routeLayers = L.layerGroup().addTo(routeMap);
+
+    setTimeout(function () {
+        routeMap.invalidateSize();
+    }, 300);
+}
+
+
+// SHOW ROUTE MESSAGE
+
+function showRouteMessage(message, color = "#647d98") {
+
+    const element = getElement("routeMessage");
+
+    if (!element) return;
+
+    element.textContent = message;
+    element.style.color = color;
+}
+
+
+// CLEAR ROUTE MAP
+
+function clearRouteMap() {
+
+    if (routeLayers) {
+        routeLayers.clearLayers();
+    }
+
+    if (routeMap) {
+        routeMap.setView(
+            CONFIG.mapCenter,
+            CONFIG.mapZoom
+        );
+    }
+}
+
+
+// ENABLE ROUTE FEATURE AFTER VEHICLE SEARCH
+
+function enableRouteFeature(vehicle, latitude, longitude) {
+
+    resetRouteCalculation();
+
+    routeStartLocation = {
+        vehicleNumber: getVehicleNumber(vehicle),
+        latitude: Number(latitude),
+        longitude: Number(longitude)
+    };
+
+    setText(
+        "routeVehicleNumber",
+        routeStartLocation.vehicleNumber
+    );
+
+    setText(
+        "routeStartLatitude",
+        routeStartLocation.latitude
+    );
+
+    setText(
+        "routeStartLongitude",
+        routeStartLocation.longitude
+    );
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    if (searchRadio) searchRadio.disabled = false;
+    if (manualRadio) manualRadio.disabled = false;
+
+    showRouteMessage(
+        "Vehicle location loaded. Select a destination method.",
+        "#00a76f"
+    );
+
+    initializeRouteMap();
+}
+
+
+// DISABLE ROUTE FEATURE
+
+function disableRouteFeature() {
+
+    resetRouteCalculation();
+
+    routeStartLocation = null;
+
+    setText("routeVehicleNumber", "-");
+    setText("routeStartLatitude", "-");
+    setText("routeStartLongitude", "-");
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    if (searchRadio) {
+        searchRadio.checked = false;
+        searchRadio.disabled = true;
+    }
+
+    if (manualRadio) {
+        manualRadio.checked = false;
+        manualRadio.disabled = true;
+    }
+
+    const calculateButton = getElement("calculateRouteButton");
+
+    if (calculateButton) {
+        calculateButton.disabled = true;
+    }
+
+    showRouteMessage(
+        "Search a vehicle first to calculate the destination distance."
+    );
+}
+
+
+// RESET DESTINATION AND ROUTE RESULTS
+
+function resetRouteCalculation() {
+
+    selectedDestination = null;
+    destinationSearchResults = [];
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    if (searchRadio) searchRadio.checked = false;
+    if (manualRadio) manualRadio.checked = false;
+
+    const searchSection = getElement("destinationSearchSection");
+    const manualSection = getElement("manualDestinationSection");
+
+    if (searchSection) searchSection.classList.add("hidden");
+    if (manualSection) manualSection.classList.add("hidden");
+
+    const searchInput = getElement("destinationSearchInput");
+    const suggestions = getElement("destinationSuggestions");
+
+    if (searchInput) searchInput.value = "";
+    if (suggestions) {
+        suggestions.innerHTML = "";
+        suggestions.classList.add("hidden");
+    }
+
+    const manualLatitude = getElement("manualDestinationLatitude");
+    const manualLongitude = getElement("manualDestinationLongitude");
+
+    if (manualLatitude) manualLatitude.value = "";
+    if (manualLongitude) manualLongitude.value = "";
+
+    setText("selectedDestinationAddress", "-");
+    setText("searchDestinationLatitude", "-");
+    setText("searchDestinationLongitude", "-");
+
+    setText("routeDistance", "-");
+    setText("routeETA", "-");
+
+    const results = getElement("routeResults");
+
+    if (results) results.classList.add("hidden");
+
+    const calculateButton = getElement("calculateRouteButton");
+
+    if (calculateButton) {
+        calculateButton.disabled = true;
+    }
+
+    clearRouteMap();
+
+    if (routeStartLocation) {
+
+        showRouteMessage(
+            "Select a destination method to continue."
+        );
+
+    } else {
+
+        showRouteMessage(
+            "Search a vehicle first to calculate the destination distance."
+        );
+    }
+}
+
+
+// SELECT DESTINATION METHOD
+
+function selectDestinationMethod() {
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    const searchSection = getElement("destinationSearchSection");
+    const manualSection = getElement("manualDestinationSection");
+
+    if (searchSection) {
+        searchSection.classList.toggle(
+            "hidden",
+            !searchRadio.checked
+        );
+    }
+
+    if (manualSection) {
+        manualSection.classList.toggle(
+            "hidden",
+            !manualRadio.checked
+        );
+    }
+
+    selectedDestination = null;
+
+    setText("selectedDestinationAddress", "-");
+    setText("searchDestinationLatitude", "-");
+    setText("searchDestinationLongitude", "-");
+
+    const results = getElement("routeResults");
+
+    if (results) results.classList.add("hidden");
+
+    clearRouteMap();
+
+    updateCalculateButton();
+
+    if (searchRadio.checked) {
+
+        showRouteMessage(
+            "Enter a destination address and press Enter to search."
+        );
+
+    } else if (manualRadio.checked) {
+
+        showRouteMessage(
+            "Enter the destination latitude and longitude."
+        );
+    }
+}
+
+
+// ENABLE OR DISABLE CALCULATE BUTTON
+
+function updateCalculateButton() {
+
+    const button = getElement("calculateRouteButton");
+
+    if (!button) return;
+
+    if (!routeStartLocation) {
+        button.disabled = true;
+        return;
+    }
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    if (searchRadio?.checked) {
+
+        button.disabled = !selectedDestination;
+
+    } else if (manualRadio?.checked) {
+
+        const latitude = Number(
+            getElement("manualDestinationLatitude")?.value
+        );
+
+        const longitude = Number(
+            getElement("manualDestinationLongitude")?.value
+        );
+
+        const latitudeValue =
+            getElement("manualDestinationLatitude")?.value.trim();
+
+        const longitudeValue =
+            getElement("manualDestinationLongitude")?.value.trim();
+
+        button.disabled = !(
+            latitudeValue !== "" &&
+            longitudeValue !== "" &&
+            Number.isFinite(latitude) &&
+            Number.isFinite(longitude) &&
+            latitude >= -90 &&
+            latitude <= 90 &&
+            longitude >= -180 &&
+            longitude <= 180
+        );
+
+    } else {
+
+        button.disabled = true;
+    }
+}
+
+
+// SEARCH DESTINATION USING OPENSTREETMAP NOMINATIM
+
+async function searchDestinationLocation() {
+
+    const input = getElement("destinationSearchInput");
+    const suggestions = getElement("destinationSuggestions");
+
+    if (!input || !suggestions) return;
+
+    const query = input.value.trim();
+
+    if (!query) {
+
+        showRouteMessage(
+            "Please enter a destination address.",
+            "#e34f4f"
+        );
+
+        return;
+    }
+
+    suggestions.innerHTML = "";
+    suggestions.classList.remove("hidden");
+
+    showRouteMessage(
+        "Searching destination location..."
+    );
+
+    try {
+
+        const url =
+            "https://nominatim.openstreetmap.org/search?" +
+            "format=jsonv2&limit=5&q=" +
+            encodeURIComponent(query);
+
+        const response = await fetch(url, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                "Location search failed: HTTP " + response.status
+            );
+        }
+
+        const results = await response.json();
+
+        destinationSearchResults = Array.isArray(results)
+            ? results
+            : [];
+
+        suggestions.innerHTML = "";
+
+        if (!destinationSearchResults.length) {
+
+            suggestions.classList.add("hidden");
+
+            showRouteMessage(
+                "No matching destination found. Try another address.",
+                "#e34f4f"
+            );
+
+            return;
+        }
+
+        destinationSearchResults.forEach(function (place, index) {
+
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.textContent = place.display_name;
+
+            button.style.display = "block";
+            button.style.width = "100%";
+            button.style.padding = "10px";
+            button.style.textAlign = "left";
+            button.style.cursor = "pointer";
+
+            button.addEventListener("click", function () {
+
+                selectDestinationLocation(index);
+
+            });
+
+            suggestions.appendChild(button);
+        });
+
+        showRouteMessage(
+            "Select your destination from the search results.",
+            "#00a76f"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Destination search error:",
+            error
+        );
+
+        suggestions.classList.add("hidden");
+
+        showRouteMessage(
+            error.message ||
+            "Unable to search destination.",
+            "#e34f4f"
+        );
+    }
+}
+
+
+// SELECT SEARCHED DESTINATION
+
+function selectDestinationLocation(index) {
+
+    const place = destinationSearchResults[index];
+
+    if (!place) return;
+
+    const latitude = Number(place.lat);
+    const longitude = Number(place.lon);
+
+    if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+    ) {
+
+        showRouteMessage(
+            "Invalid destination coordinates.",
+            "#e34f4f"
+        );
+
+        return;
+    }
+
+    selectedDestination = {
+        address: place.display_name,
+        latitude: latitude,
+        longitude: longitude
+    };
+
+    setText(
+        "selectedDestinationAddress",
+        selectedDestination.address
+    );
+
+    setText(
+        "searchDestinationLatitude",
+        latitude
+    );
+
+    setText(
+        "searchDestinationLongitude",
+        longitude
+    );
+
+    const input = getElement("destinationSearchInput");
+
+    if (input) {
+        input.value = place.display_name;
+    }
+
+    const suggestions = getElement("destinationSuggestions");
+
+    if (suggestions) {
+        suggestions.innerHTML = "";
+        suggestions.classList.add("hidden");
+    }
+
+    showRouteMessage(
+        "Destination selected successfully. Click Calculate Distance & ETA.",
+        "#00a76f"
+    );
+
+    updateCalculateButton();
+}
+
+
+// GET DESTINATION COORDINATES
+
+function getSelectedDestination() {
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    if (searchRadio?.checked) {
+
+        if (!selectedDestination) {
+            throw new Error("Please select a searched destination.");
+        }
+
+        return selectedDestination;
+    }
+
+    if (manualRadio?.checked) {
+
+        const latitudeInput = getElement("manualDestinationLatitude");
+        const longitudeInput = getElement("manualDestinationLongitude");
+
+        const latitudeValue = latitudeInput.value.trim();
+        const longitudeValue = longitudeInput.value.trim();
+
+        if (!latitudeValue || !longitudeValue) {
+            throw new Error("Please enter both destination coordinates.");
+        }
+
+        const latitude = Number(latitudeValue);
+        const longitude = Number(longitudeValue);
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude) ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude < -180 ||
+            longitude > 180
+        ) {
+            throw new Error("Please enter valid latitude and longitude values.");
+        }
+
+        return {
+            address: "Manual destination",
+            latitude: latitude,
+            longitude: longitude
+        };
+    }
+
+    throw new Error("Please select a destination method.");
+}
+
+
+// FORMAT TRAVEL TIME
+
+function formatRouteDuration(seconds) {
+
+    const totalMinutes = Math.round(seconds / 60);
+
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if (hours > 0) {
+        return hours + " hr " + minutes + " min";
+    }
+
+    return minutes + " min";
+}
+
+
+// CALCULATE ROAD DISTANCE AND ROUTE USING OSRM
+
+async function calculateVehicleRoute() {
+
+    if (!routeStartLocation) {
+
+        showRouteMessage(
+            "Please search a vehicle first.",
+            "#e34f4f"
+        );
+
+        return;
+    }
+
+    const button = getElement("calculateRouteButton");
+
+    try {
+
+        const destination = getSelectedDestination();
+
+        if (
+            destination.latitude === routeStartLocation.latitude &&
+            destination.longitude === routeStartLocation.longitude
+        ) {
+            throw new Error(
+                "Starting and destination locations are the same."
+            );
+        }
+
+        if (button) {
+            button.disabled = true;
+            button.textContent = "Calculating...";
+        }
+
+        showRouteMessage(
+            "Calculating road distance and estimated travel time..."
+        );
+
+        const start = routeStartLocation;
+
+        // OSRM coordinate order is longitude,latitude.
+
+        const url =
+            "https://router.project-osrm.org/route/v1/driving/" +
+            start.longitude + "," + start.latitude + ";" +
+            destination.longitude + "," + destination.latitude +
+            "?overview=full&geometries=geojson";
+
+        const response = await fetch(url, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                "Routing service error: HTTP " + response.status
+            );
+        }
+
+        const data = await response.json();
+
+        if (
+            data.code !== "Ok" ||
+            !data.routes ||
+            !data.routes.length
+        ) {
+            throw new Error(
+                "No driving route found between these locations."
+            );
+        }
+
+        const route = data.routes[0];
+
+        const distanceKm = route.distance / 1000;
+
+        const eta = formatRouteDuration(route.duration);
+
+        setText(
+            "routeDistance",
+            distanceKm.toFixed(2) + " km"
+        );
+
+        setText(
+            "routeETA",
+            eta
+        );
+
+        const results = getElement("routeResults");
+
+        if (results) {
+            results.classList.remove("hidden");
+        }
+
+        displayCalculatedRoute(
+            start,
+            destination,
+            route.geometry
+        );
+
+        showRouteMessage(
+            "Route calculated successfully.",
+            "#00a76f"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Route calculation error:",
+            error
+        );
+
+        showRouteMessage(
+            error.message ||
+            "Unable to calculate route.",
+            "#e34f4f"
+        );
+
+    } finally {
+
+        updateCalculateButton();
+
+        if (button) {
+            button.textContent = "Calculate Distance & ETA";
+        }
+    }
+}
+
+
+// DISPLAY START MARKER, DESTINATION MARKER AND ROAD ROUTE
+
+function displayCalculatedRoute(
+    start,
+    destination,
+    geometry
+) {
+
+    initializeRouteMap();
+
+    if (!routeMap || !routeLayers) return;
+
+    routeLayers.clearLayers();
+
+    const startPoint = [
+        start.latitude,
+        start.longitude
+    ];
+
+    const destinationPoint = [
+        destination.latitude,
+        destination.longitude
+    ];
+
+    // OSRM GeoJSON coordinates are [longitude, latitude].
+    // Leaflet expects [latitude, longitude].
+
+    const routeCoordinates = geometry.coordinates.map(
+        function (coordinate) {
+            return [
+                coordinate[1],
+                coordinate[0]
+            ];
+        }
+    );
+
+    // Starting vehicle marker.
+
+    L.marker(startPoint)
+        .bindPopup(
+            "<strong>Starting Vehicle</strong><br>" +
+            escapeHTML(start.vehicleNumber)
+        )
+        .addTo(routeLayers);
+
+    // Destination marker.
+
+    L.marker(destinationPoint)
+        .bindPopup(
+            "<strong>Destination</strong><br>" +
+            escapeHTML(destination.address)
+        )
+        .addTo(routeLayers);
+
+    // Driving route.
+
+    const routeLine = L.polyline(
+        routeCoordinates,
+        {
+            color: "#2478e8",
+            weight: 5,
+            opacity: 0.85
+        }
+    ).addTo(routeLayers);
+
+    routeMap.fitBounds(
+        routeLine.getBounds(),
+        {
+            padding: [35, 35]
+        }
+    );
+
+    setTimeout(function () {
+
+        if (routeMap) {
+            routeMap.invalidateSize();
+        }
+
+    }, 250);
+}
+
+
+// ROUTE EVENT LISTENERS
+
+function setupRouteEventListeners() {
+
+    const searchRadio = getElement("searchDestinationRadio");
+    const manualRadio = getElement("manualDestinationRadio");
+
+    const calculateButton = getElement("calculateRouteButton");
+    const resetButton = getElement("resetRouteButton");
+
+    const destinationInput = getElement("destinationSearchInput");
+
+    const manualLatitude = getElement("manualDestinationLatitude");
+    const manualLongitude = getElement("manualDestinationLongitude");
+
+    if (searchRadio) {
+        searchRadio.addEventListener(
+            "change",
+            selectDestinationMethod
+        );
+    }
+
+    if (manualRadio) {
+        manualRadio.addEventListener(
+            "change",
+            selectDestinationMethod
+        );
+    }
+
+    if (destinationInput) {
+
+        destinationInput.addEventListener(
+            "keydown",
+            function (event) {
+
+                if (event.key === "Enter") {
+
+                    event.preventDefault();
+
+                    searchDestinationLocation();
+                }
+            }
+        );
+    }
+
+    if (manualLatitude) {
+        manualLatitude.addEventListener(
+            "input",
+            updateCalculateButton
+        );
+    }
+
+    if (manualLongitude) {
+        manualLongitude.addEventListener(
+            "input",
+            updateCalculateButton
+        );
+    }
+
+    if (calculateButton) {
+        calculateButton.addEventListener(
+            "click",
+            calculateVehicleRoute
+        );
+    }
+
+    if (resetButton) {
+        resetButton.addEventListener(
+            "click",
+            resetRouteCalculation
+        );
+    }
+}
+
+
 /* =========================================================
    18. SEARCH VEHICLE
 ========================================================= */
@@ -1322,6 +2193,14 @@ async function searchVehicle() {
         // Display vehicle location on individual map.
 
         displayVehicleOnMap(
+            vehicle,
+            latitude,
+            longitude
+        );
+
+
+         
+        enableRouteFeature(
             vehicle,
             latitude,
             longitude
@@ -1518,8 +2397,13 @@ function setupEventListeners() {
         );
     }
 
-    setupReportCardListeners();
+   // setupReportCardListeners();
 
+
+     // Initialize route calculation event listeners
+    setupRouteEventListeners();
+
+    setupReportCardListeners();
 }
 
 

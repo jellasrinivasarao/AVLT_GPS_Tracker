@@ -212,7 +212,7 @@
         <!-- ==================================================
              VEHICLE INFORMATION
         =================================================== -->
-
+<div class="vehicle-distance-layout">
         <section class="content-card vehicle-section"
                  id="vehicleDetails">
 
@@ -309,6 +309,231 @@
             </div>
 
         </section>
+
+
+        <!-- ==================================================
+            VEHICLE DISTANCE & ROUTE CALCULATION
+        =================================================== -->
+
+        <section class="content-card distance-section" id="distanceCalculation">
+
+            <div class="section-header">
+                <h2>📍 Distance & Route Calculation</h2>
+            </div>
+
+            <!-- STARTING VEHICLE LOCATION -->
+            <div class="distance-start">
+
+                <h3>Starting Location – Vehicle GPS</h3>
+
+                <div class="distance-info-grid">
+
+                    <div>
+                        <label>Vehicle Number</label>
+                        <strong id="routeVehicleNumber">-</strong>
+                    </div>
+
+                    <div>
+                        <label>Starting Latitude</label>
+                        <strong id="routeStartLatitude">-</strong>
+                    </div>
+
+                    <div>
+                        <label>Starting Longitude</label>
+                        <strong id="routeStartLongitude">-</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- DESTINATION SELECTION -->
+            <div class="distance-destination">
+
+                <h3>Select Destination Method</h3>
+
+                <div class="destination-radio-group">
+
+                    <label>
+                        <input
+                            type="radio"
+                            name="destinationType"
+                            id="searchDestinationRadio"
+                            value="search"
+                            disabled>
+                        Search Location (API)
+                    </label>
+
+                    <label>
+                        <input
+                            type="radio"
+                            name="destinationType"
+                            id="manualDestinationRadio"
+                            value="manual"
+                            disabled>
+                        Enter Latitude & Longitude
+                    </label>
+
+                </div>
+
+                <!-- OPTION 1: ADDRESS SEARCH -->
+
+                <div id="destinationSearchSection" class="hidden">
+
+                    <label for="destinationSearchInput">
+                        Search Destination Address
+                    </label>
+
+                    <div class="destination-search-wrapper">
+
+                        <input
+                            type="text"
+                            id="destinationSearchInput"
+                            placeholder="Enter destination address..."
+                            autocomplete="off">
+
+                        <div
+                            id="destinationSuggestions"
+                            class="destination-suggestions hidden">
+                        </div>
+
+                    </div>
+
+                    <div class="selected-destination">
+
+                        <p>
+                            <strong>Selected Address:</strong>
+                            <span id="selectedDestinationAddress">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Latitude:</strong>
+                            <span id="searchDestinationLatitude">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Longitude:</strong>
+                            <span id="searchDestinationLongitude">-</span>
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <!-- OPTION 2: MANUAL COORDINATES -->
+
+                <div id="manualDestinationSection" class="hidden">
+
+                    <div class="distance-coordinate-grid">
+
+                        <div>
+                            <label for="manualDestinationLatitude">
+                                Destination Latitude
+                            </label>
+
+                            <input
+                                type="number"
+                                id="manualDestinationLatitude"
+                                step="any"
+                                min="-90"
+                                max="90"
+                                placeholder="Enter latitude">
+                        </div>
+
+                        <div>
+                            <label for="manualDestinationLongitude">
+                                Destination Longitude
+                            </label>
+
+                            <input
+                                type="number"
+                                id="manualDestinationLongitude"
+                                step="any"
+                                min="-180"
+                                max="180"
+                                placeholder="Enter longitude">
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- CALCULATE AND RESET -->
+
+                <div class="distance-buttons">
+
+                    <button
+                        type="button"
+                        id="calculateRouteButton"
+                        disabled>
+                        Calculate Distance & ETA
+                    </button>
+
+                    <button
+                        type="button"
+                        id="resetRouteButton">
+                        Reset
+                    </button>
+
+                </div>
+
+                <div
+                    id="routeMessage"
+                    class="search-message"
+                    aria-live="polite">
+                    Search a vehicle first to calculate the destination distance.
+                </div>
+
+            </div>
+
+            <!-- DISTANCE AND ETA RESULTS -->
+
+            <div id="routeResults" class="route-results hidden">
+
+                <div class="route-result-card">
+
+                    <span>🚗 Road Distance</span>
+
+                    <h2 id="routeDistance">-</h2>
+
+                </div>
+
+                <div class="route-result-card">
+
+                    <span>⏱ Estimated Travel Time</span>
+
+                    <h2 id="routeETA">-</h2>
+
+                </div>
+
+            </div>
+
+            <!-- ROUTE MAP -->
+
+            <div class="route-map-section">
+
+                <h3>Vehicle to Destination Route</h3>
+
+                <div
+                    id="distanceRouteMap"
+                    class="map-container distance-route-map">
+                </div>
+
+                <div class="route-map-legend">
+
+                    <span>🟢 Starting Vehicle Location</span>
+
+                    <span>🔴 Destination Location</span>
+
+                    <span>🔵 Driving Route</span>
+
+                </div>
+
+            </div>
+
+        </section>
+
+</div>
 
     </main>
 
