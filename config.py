@@ -11,6 +11,9 @@ class Config:
 
     DEBUG = True
 
+    #version check
+    version = "1.0.0"
+
     # MySQL database configuration
     # MYSQL_HOST = "192.168.10.14"
     # MYSQL_PORT = 3306
