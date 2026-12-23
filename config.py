@@ -12,11 +12,20 @@ class Config:
     DEBUG = True
 
     # MySQL database configuration
-    MYSQL_HOST = "192.168.10.14"
+    # MYSQL_HOST = "192.168.10.14"
+    # MYSQL_PORT = 3306
+    # MYSQL_USER = "achala"
+    # MYSQL_PASSWORD = "Ach@L@123%"
+    # MYSQL_DATABASE = "AVLT"
+
+    # MySQL database configuration
+    MYSQL_HOST = "192.168.39.19"
     MYSQL_PORT = 3306
-    MYSQL_USER = "achala"
-    MYSQL_PASSWORD = "Ach@L@123%"
+    MYSQL_USER = "gps"
+    MYSQL_PASSWORD = "Gps@12345#2026"
     MYSQL_DATABASE = "AVLT"
+
+    
 
     # GPS refresh interval (30 seconds)
     GPS_REFRESH_INTERVAL = 30000

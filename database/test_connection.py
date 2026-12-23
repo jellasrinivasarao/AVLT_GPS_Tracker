@@ -1,29 +1,42 @@
 
-from db_connection import get_db_connection, close_db_connection
+from database.db_connection import get_connection
 
 
 def test_connection():
 
     print("Testing MySQL Database Connection...")
 
-    connection = get_db_connection()
+    connection = None
+    cursor = None
 
-    if connection:
+    try:
+        connection = get_connection()
 
-        cursor = connection.cursor()
+        if connection and connection.is_connected():
 
-        cursor.execute("SELECT VERSION()")
+            cursor = connection.cursor()
 
-        result = cursor.fetchone()
+            cursor.execute("SELECT VERSION()")
 
-        print("Database connection successful!")
-        print("MySQL Version:", result[0])
+            result = cursor.fetchone()
 
-        cursor.close()
-        close_db_connection(connection)
+            print("Database connection successful!")
+            print("MySQL Version:", result[0])
 
-    else:
-        print("Database connection failed!")
+        else:
+            print("Database connection failed!")
+
+    except Exception as error:
+        print("Database Test Error:", error)
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection and connection.is_connected():
+            connection.close()
+            print("Database connection closed.")
 
 
 if __name__ == "__main__":

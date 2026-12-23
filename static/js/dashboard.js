@@ -40,9 +40,9 @@ const REPORT_API = {
 
 
 const CONFIG = {
-    mapCenter: [20.50, 84.50],
-    mapZoom: 7,
-    vehicleMapZoom: 15,
+    mapCenter: [8.4996208, 76.759468],
+    mapZoom: 6,
+    vehicleMapZoom: 13,
     refreshInterval: 30000
 };
 
